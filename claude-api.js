@@ -2,21 +2,18 @@
 // This file provides the actual Claude API integration for image analysis
 
 class ClaudeAPI {
+    static isLocalApp() {
+        const { protocol, hostname, port } = window.location;
+        return protocol === 'http:' &&
+            (hostname === 'localhost' || hostname === '127.0.0.1') &&
+            port === '3000';
+    }
+
     constructor(apiKey) {
-        this.apiKey = apiKey;
-        
-        // Check if we're running locally on our Node.js server
-        this.isLocalServer = window.location.hostname === 'localhost' && 
-                           window.location.port === '3000';
-        
-        if (this.isLocalServer) {
-            // Use our local server proxy
-            this.baseURL = '/api/claude';
-        } else {
-            // Fallback for GitHub Pages deployment
-            this.baseURL = 'https://api.anthropic.com/v1/messages';
-            this.proxyURL = 'https://corsproxy.io/?';
+        if (!ClaudeAPI.isLocalApp()) {
+            throw new Error('Start the local server and open http://localhost:3000.');
         }
+        this.apiKey = apiKey;
     }
 
     async analyzeScreenshots(image1, image2) {
@@ -63,90 +60,42 @@ Respond ONLY with valid JSON. Do not include any explanation or markdown formatt
 `;
 
         try {
-            let url, requestBody, headers;
-            
-            if (this.isLocalServer) {
-                // Use our local server
-                url = this.baseURL;
-                requestBody = {
-                    apiKey: this.apiKey,
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 1000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: [
-                                {
-                                    type: 'text',
-                                    text: prompt
-                                },
-                                {
-                                    type: 'image',
-                                    source: {
-                                        type: 'base64',
-                                        media_type: this.getImageMediaType(image1),
-                                        data: image1.split(',')[1] // Remove data:image/jpeg;base64,
-                                    }
-                                },
-                                {
-                                    type: 'image',
-                                    source: {
-                                        type: 'base64',
-                                        media_type: this.getImageMediaType(image2),
-                                        data: image2.split(',')[1] // Remove data:image/jpeg;base64,
-                                    }
+            const requestBody = {
+                apiKey: this.apiKey,
+                model: 'claude-3-sonnet-20240229',
+                max_tokens: 1000,
+                messages: [
+                    {
+                        role: 'user',
+                        content: [
+                            {
+                                type: 'text',
+                                text: prompt
+                            },
+                            {
+                                type: 'image',
+                                source: {
+                                    type: 'base64',
+                                    media_type: this.getImageMediaType(image1),
+                                    data: image1.split(',')[1] // Remove data:image/jpeg;base64,
                                 }
-                            ]
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json'
-                };
-            } else {
-                // Use proxy for other environments
-                url = this.proxyURL + this.baseURL;
-                requestBody = {
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 1000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: [
-                                {
-                                    type: 'text',
-                                    text: prompt
-                                },
-                                {
-                                    type: 'image',
-                                    source: {
-                                        type: 'base64',
-                                        media_type: this.getImageMediaType(image1),
-                                        data: image1.split(',')[1]
-                                    }
-                                },
-                                {
-                                    type: 'image',
-                                    source: {
-                                        type: 'base64',
-                                        media_type: this.getImageMediaType(image2),
-                                        data: image2.split(',')[1]
-                                    }
+                            },
+                            {
+                                type: 'image',
+                                source: {
+                                    type: 'base64',
+                                    media_type: this.getImageMediaType(image2),
+                                    data: image2.split(',')[1] // Remove data:image/jpeg;base64,
                                 }
-                            ]
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json',
-                    'x-api-key': this.apiKey,
-                    'anthropic-version': '2023-06-01'
-                };
-            }
+                            }
+                        ]
+                    }
+                ]
+            };
 
-            const response = await fetch(url, {
+            const response = await fetch('/api/claude', {
                 method: 'POST',
-                headers: headers,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
             });
 
@@ -201,48 +150,21 @@ Respond ONLY with valid JSON. Do not include any explanation or markdown formatt
 `;
 
         try {
-            let url, requestBody, headers;
-            
-            if (this.isLocalServer) {
-                // Use our local server
-                url = this.baseURL;
-                requestBody = {
-                    apiKey: this.apiKey,
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 1000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json'
-                };
-            } else {
-                // Use proxy for other environments
-                url = this.proxyURL + this.baseURL;
-                requestBody = {
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 1000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json',
-                    'x-api-key': this.apiKey,
-                    'anthropic-version': '2023-06-01'
-                };
-            }
+            const requestBody = {
+                apiKey: this.apiKey,
+                model: 'claude-3-sonnet-20240229',
+                max_tokens: 1000,
+                messages: [
+                    {
+                        role: 'user',
+                        content: prompt
+                    }
+                ]
+            };
 
-            const response = await fetch(url, {
+            const response = await fetch('/api/claude', {
                 method: 'POST',
-                headers: headers,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
             });
 
@@ -315,48 +237,21 @@ Respond ONLY with valid JSON. Do not include any explanation or markdown formatt
 `;
 
         try {
-            let url, requestBody, headers;
-            
-            if (this.isLocalServer) {
-                // Use our local server
-                url = this.baseURL;
-                requestBody = {
-                    apiKey: this.apiKey,
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 2000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json'
-                };
-            } else {
-                // Use proxy for other environments
-                url = this.proxyURL + this.baseURL;
-                requestBody = {
-                    model: 'claude-3-sonnet-20240229',
-                    max_tokens: 2000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: prompt
-                        }
-                    ]
-                };
-                headers = {
-                    'Content-Type': 'application/json',
-                    'x-api-key': this.apiKey,
-                    'anthropic-version': '2023-06-01'
-                };
-            }
+            const requestBody = {
+                apiKey: this.apiKey,
+                model: 'claude-3-sonnet-20240229',
+                max_tokens: 2000,
+                messages: [
+                    {
+                        role: 'user',
+                        content: prompt
+                    }
+                ]
+            };
 
-            const response = await fetch(url, {
+            const response = await fetch('/api/claude', {
                 method: 'POST',
-                headers: headers,
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(requestBody)
             });
 
