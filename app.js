@@ -72,7 +72,7 @@ class FitnessAnalyzer {
                     🚀 Save API Key & Start Analyzing
                 </button>
                 <p style="margin-top: 15px; font-size: 12px; color: #999;">
-                    Your API key is stored locally in your browser and never shared.
+                    Your browser saves this key in local storage. The local server sends it to Anthropic for analysis.
                 </p>
             </div>
         `;
@@ -1018,5 +1018,9 @@ class FitnessAnalyzer {
 
 // Initialize the app when the page loads
 document.addEventListener("DOMContentLoaded", () => {
+    if (!ClaudeAPI.isLocalApp()) {
+        document.body.textContent = "Start the local server and open http://localhost:3000.";
+        return;
+    }
     window.fitnessAnalyzer = new FitnessAnalyzer();
 });

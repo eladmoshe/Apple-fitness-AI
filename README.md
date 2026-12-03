@@ -8,7 +8,7 @@ An AI-powered web application that analyzes Apple Fitness screenshots to extract
 - **Real AI Analysis**: No mock data - all analysis powered by Claude AI
 - **Mandatory Setup**: App requires valid Claude API key to function
 - **Guided Setup**: Step-by-step instructions for obtaining API key
-- **Secure Storage**: API key stored locally in browser
+- **Browser Storage**: API key is saved in localStorage
 
 ### 📱 **Smart Screenshot Analysis**
 - **Dual Upload System**: Upload Heart Rate View + Summary View screenshots
@@ -71,7 +71,7 @@ npm run dev
 ```
 
 3. **Open Application**:
-   - Navigate to `http://localhost:3000`
+   - Navigate to `http://localhost:3000` on the machine running the server
    - Enter Claude API key when prompted
    - Start analyzing your screenshots!
 
@@ -264,7 +264,7 @@ Screenshots → AI Analysis → Data Extraction → Storage → Display
 - **Mandatory Dialog**: Cannot be dismissed without valid key
 - **Step-by-Step Guide**: Clear instructions for obtaining API key
 - **Key Validation**: Real-time validation of API key format
-- **Secure Storage**: Local browser storage with privacy notice
+- **Key Persistence**: localStorage for the app’s browser origin
 
 ## 🔄 Application Workflow
 
@@ -292,23 +292,11 @@ Screenshots → AI Analysis → Data Extraction → Storage → Display
 
 ## 🛡️ Security & Privacy
 
-### Data Privacy
-- **Local Storage Only**: All data remains in your browser
-- **No External Tracking**: No analytics, cookies, or user monitoring
-- **API Key Security**: Keys stored locally, never transmitted to third parties
-- **Minimal Data Transmission**: Only screenshots sent to Claude API for analysis
+- The app runs on the same computer as the browser. Its server listens on loopback and serves the browser and its API from the same origin. Run it with `npm start` or `npm run dev`.
+- Your browser stores the API key and workout metadata in localStorage and screenshots in IndexedDB. The app writes these values without encrypting them. Clear the site’s data in your browser to remove its stored key, workouts, and screenshots.
+- Analysis sends the API key and the selected screenshots or workout details through the local server to the Anthropic API over HTTPS. The app uses no external proxy.
+- The app does not use analytics, tracking cookies, or user monitoring.
 
-### Security Features
-- **Input Validation**: Comprehensive validation of all user inputs
-- **Error Isolation**: Errors contained without exposing sensitive information
-- **Secure Communication**: HTTPS-only communication with Claude API
-- **Data Encryption**: Browser-level encryption for stored data
-
-### Compliance
-- **GDPR Compliant**: No personal data collection or processing
-- **No Cookies**: Uses localStorage only for functionality
-- **Transparent Processing**: Clear information about data usage
-- **User Control**: Full control over data deletion and management
 
 ## 🔧 Advanced Features
 

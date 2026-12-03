@@ -1,5 +1,5 @@
 import express from 'express';
-import cors from 'cors';
+import { once } from 'node:events';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -9,24 +9,44 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = 3000;
 
-// Enable CORS for all routes
-app.use(cors());
+app.use((req, res, next) => {
+    res.set({
+        'Content-Security-Policy': "frame-ancestors 'none'",
+        'X-Frame-Options': 'DENY',
+        'Cross-Origin-Resource-Policy': 'same-origin'
+    });
+    if (req.hostname !== 'localhost' && req.hostname !== '127.0.0.1') {
+        return res.status(403).send('Use http://localhost:3000 to open the app.');
+    }
+    const origin = req.get('origin');
+    if ((origin || req.method === 'POST') && origin !== `http://${req.get('host')}`) {
+        return res.sendStatus(403);
+    }
+    next();
+});
 
 // Parse JSON bodies
 app.use(express.json({ limit: '50mb' }));
 
-// Serve static files from current directory
-app.use(express.static('.'));
+// Only the application pages and assets belong on the local web server.
+app.get(['/styles.css', '/claude-api.js', '/image-storage.js', '/app.js'], (req, res) => {
+    res.sendFile(req.path.slice(1), { root: __dirname });
+});
 
 // Proxy endpoint for Claude API
 app.post('/api/claude', async (req, res) => {
     try {
-        const { apiKey, ...requestBody } = req.body;
+        const { apiKey: suppliedKey, ...requestBody } = req.body ?? {};
+        const apiKey = typeof suppliedKey === 'string' ? suppliedKey.trim() : '';
+        if (!/^[\x21-\x7e]+$/.test(apiKey)) {
+            return res.status(400).json({ error: 'A Claude API key is required.' });
+        }
         
         const fetch = await import('node-fetch').then(module => module.default);
         
         const response = await fetch('https://api.anthropic.com/v1/messages', {
             method: 'POST',
+            redirect: 'error',
             headers: {
                 'Content-Type': 'application/json',
                 'x-api-key': apiKey,
@@ -55,11 +75,30 @@ app.post('/api/claude', async (req, res) => {
 });
 
 // Serve the main HTML file
-app.get('/', (req, res) => {
+app.get(['/', '/index.html'], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, () => {
-    console.log(`🚀 Server running at http://localhost:${PORT}`);
-    console.log(`📱 Open http://localhost:${PORT} in your browser to use the app`);
-});
+export async function startServer(port = PORT) {
+    const ipv4 = app.listen(port, '127.0.0.1');
+    await once(ipv4, 'listening');
+
+    // localhost can resolve to either family. Keep both loopback addresses on
+    // the same port so the browser reaches this app whichever address it picks.
+    try {
+        const ipv6 = app.listen(ipv4.address().port, '::1');
+        await once(ipv6, 'listening');
+        return [ipv4, ipv6];
+    } catch (error) {
+        if (error.code === 'EAFNOSUPPORT' || error.code === 'EADDRNOTAVAIL') {
+            return [ipv4];
+        }
+        await new Promise(resolve => ipv4.close(resolve));
+        throw error;
+    }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+    await startServer();
+    console.log(`Server running at http://localhost:${PORT}`);
+}
