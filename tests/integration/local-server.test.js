@@ -1,4 +1,3 @@
-import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { URL } from 'node:url'
@@ -13,14 +12,15 @@ vi.mock('node-fetch', () => ({
 
 describe('Local fitness server', () => {
   it('listens on IPv4 loopback and serves its UI to the documented origins', async () => {
-    const server = startServer(0)
+    const servers = await startServer(0)
     try {
-      await once(server, 'listening')
-      const { address, port } = server.address()
-      expect(address).toBe('127.0.0.1')
-      const send = (host, { method = 'GET', path = '/', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+      const [ipv4, ipv6] = servers
+      const port = ipv4.address().port
+      expect(ipv4.address().address).toBe('127.0.0.1')
+      if (ipv6) expect(ipv6.address()).toMatchObject({ address: '::1', port })
+      const send = (host, { address = '127.0.0.1', method = 'GET', path = '/', headers = {}, body } = {}) => new Promise((resolve, reject) => {
         const connection = request(
-          { hostname: '127.0.0.1', port, method, path, headers: { Host: `${host}:${port}`, ...headers } },
+          { hostname: address, port, method, path, headers: { Host: `${host}:${port}`, ...headers } },
           response => {
             response.resume()
             resolve(response)
@@ -32,8 +32,17 @@ describe('Local fitness server', () => {
       for (const host of ['localhost', '127.0.0.1']) {
         const response = await send(host)
         expect(response.statusCode).toBe(200)
+        expect(response.headers).toMatchObject({
+          'content-security-policy': "frame-ancestors 'none'",
+          'x-frame-options': 'DENY',
+          'cross-origin-resource-policy': 'same-origin'
+        })
         expect(response.headers['access-control-allow-origin']).toBeUndefined()
       }
+      if (ipv6) expect((await send('localhost', { address: '::1' })).statusCode).toBe(200)
+      expect((await send('localhost', { path: '/app.js' })).statusCode).toBe(200)
+      expect((await send('localhost', { path: '/package.json' })).statusCode).toBe(404)
+      expect((await send('localhost', { path: '/server.js' })).statusCode).toBe(404)
       expect((await send('other.example')).statusCode).toBe(403)
       const analysis = {
         method: 'POST',
@@ -41,11 +50,20 @@ describe('Local fitness server', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey: 'synthetic-key', messages: [] })
       }
-      const blocked = await send('localhost', {
-        ...analysis, headers: { ...analysis.headers, Origin: 'https://other.example' }
+      for (const origin of ['https://other.example', 'null', `http://127.0.0.1:${port}`]) {
+        const blocked = await send('localhost', {
+          ...analysis, headers: { ...analysis.headers, Origin: origin }
+        })
+        expect(blocked.statusCode).toBe(403)
+        expect(blocked.headers['access-control-allow-origin']).toBeUndefined()
+      }
+      expect((await send('localhost', analysis)).statusCode).toBe(403)
+      const withoutKey = await send('localhost', {
+        ...analysis,
+        headers: { ...analysis.headers, Origin: `http://localhost:${port}` },
+        body: JSON.stringify({ messages: [] })
       })
-      expect(blocked.statusCode).toBe(403)
-      expect(blocked.headers['access-control-allow-origin']).toBeUndefined()
+      expect(withoutKey.statusCode).toBe(400)
       expect(providerFetch).not.toHaveBeenCalled()
 
       const allowed = await send('localhost', {
@@ -62,7 +80,7 @@ describe('Local fitness server', () => {
         })
       )
     } finally {
-      server.close()
+      await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))))
     }
   })
 })
@@ -93,8 +111,13 @@ describe('Local Claude client', () => {
     }
   })
 
-  it('blocks unsupported pages before the app reads browser storage or asks for a key', () => {
-    const window = loadClient('https://example.invalid', vi.fn())
+  it.each([
+    'https://example.invalid',
+    'https://localhost:3000',
+    'http://localhost:3001',
+    'http://localhost.example.invalid:3000'
+  ])('blocks unsupported page %s before reading browser storage or asking for a key', page => {
+    const window = loadClient(page, vi.fn())
     const document = {
       body: {},
       addEventListener: (_event, listener) => listener()

@@ -292,7 +292,7 @@ Screenshots → AI Analysis → Data Extraction → Storage → Display
 
 ## 🛡️ Security & Privacy
 
-- The app runs on the same computer as the browser. Its server listens on IPv4 loopback and serves the browser and its API from the same origin. Run it with `npm start` or `npm run dev`.
+- The app runs on the same computer as the browser. Its server listens on loopback and serves the browser and its API from the same origin. Run it with `npm start` or `npm run dev`.
 - Your browser stores the API key and workout metadata in localStorage and screenshots in IndexedDB. The app writes these values without encrypting them. Clear the site’s data in your browser to remove its stored key, workouts, and screenshots.
 - Analysis sends the API key and the selected screenshots or workout details through the local server to the Anthropic API over HTTPS. The app uses no external proxy.
 - The app does not use analytics, tracking cookies, or user monitoring.
