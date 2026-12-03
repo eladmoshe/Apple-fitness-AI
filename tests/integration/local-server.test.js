@@ -11,7 +11,7 @@ vi.mock('node-fetch', () => ({
 }))
 
 describe('Local fitness server', () => {
-  it('listens on IPv4 loopback and serves its UI to the documented origins', async () => {
+  it('keeps the UI and analysis on same-origin loopback', async () => {
     const servers = await startServer(0)
     try {
       const [ipv4, ipv6] = servers
@@ -58,16 +58,20 @@ describe('Local fitness server', () => {
         expect(blocked.headers['access-control-allow-origin']).toBeUndefined()
       }
       expect((await send('localhost', analysis)).statusCode).toBe(403)
-      const withoutKey = await send('localhost', {
+      const localAnalysis = {
         ...analysis,
-        headers: { ...analysis.headers, Origin: `http://localhost:${port}` },
-        body: JSON.stringify({ messages: [] })
-      })
-      expect(withoutKey.statusCode).toBe(400)
+        headers: { ...analysis.headers, Origin: `http://localhost:${port}` }
+      }
+      for (const apiKey of [undefined, 'synthetic\nkey']) {
+        const invalid = await send('localhost', {
+          ...localAnalysis, body: JSON.stringify({ apiKey, messages: [] })
+        })
+        expect(invalid.statusCode).toBe(400)
+      }
       expect(providerFetch).not.toHaveBeenCalled()
 
       const allowed = await send('localhost', {
-        ...analysis, headers: { ...analysis.headers, Origin: `http://localhost:${port}` }
+        ...localAnalysis, body: JSON.stringify({ apiKey: ' synthetic-key ', messages: [] })
       })
       expect(allowed.statusCode).toBe(200)
       expect(providerFetch).toHaveBeenCalledTimes(1)

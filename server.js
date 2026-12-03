@@ -36,8 +36,9 @@ app.get(['/styles.css', '/claude-api.js', '/image-storage.js', '/app.js'], (req,
 // Proxy endpoint for Claude API
 app.post('/api/claude', async (req, res) => {
     try {
-        const { apiKey, ...requestBody } = req.body ?? {};
-        if (typeof apiKey !== 'string' || !apiKey.trim()) {
+        const { apiKey: suppliedKey, ...requestBody } = req.body ?? {};
+        const apiKey = typeof suppliedKey === 'string' ? suppliedKey.trim() : '';
+        if (!/^[\x21-\x7e]+$/.test(apiKey)) {
             return res.status(400).json({ error: 'A Claude API key is required.' });
         }
         
@@ -84,15 +85,15 @@ export async function startServer(port = PORT) {
 
     // localhost can resolve to either family. Keep both loopback addresses on
     // the same port so the browser reaches this app whichever address it picks.
-    const ipv6 = app.listen(ipv4.address().port, '::1');
     try {
+        const ipv6 = app.listen(ipv4.address().port, '::1');
         await once(ipv6, 'listening');
         return [ipv4, ipv6];
     } catch (error) {
         if (error.code === 'EAFNOSUPPORT' || error.code === 'EADDRNOTAVAIL') {
             return [ipv4];
         }
-        ipv4.close();
+        await new Promise(resolve => ipv4.close(resolve));
         throw error;
     }
 }
